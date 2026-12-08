@@ -1,0 +1,244 @@
+import { Player } from "./player.js";
+import { StroboscopeSystem } from "./stroboscope.js";
+import { EmpController } from "./emp.js";
+import { ParticleSystem } from "./particles.js";
+import { buildLevelInstance } from "./levels.js";
+import { aabbOverlap } from "./collision.js";
+import { HOPPER_STATE } from "./hoppers.js";
+
+export const GAME_STATE = {
+  MENU: "MENU",
+  PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
+  WIN: "WIN",
+  LOSE: "LOSE"
+};
+
+const SETTINGS_STORAGE_KEY = "g0736_granary_settings_v1";
+const RECORDS_STORAGE_KEY = "g0736_granary_records_v1";
+
+export class Game {
+  constructor({ canvas, input, renderer, audio, ui }) {
+    this.canvas = canvas;
+    this.input = input;
+    this.renderer = renderer;
+    this.audio = audio;
+    this.ui = ui;
+
+    this.state = GAME_STATE.MENU;
+    this.currentLevelNumber = 1;
+    this.level = buildLevelInstance(1);
+    this.player = new Player(this.level.spawn.x, this.level.spawn.y);
+    this.stroboscope = new StroboscopeSystem();
+    this.emp = new EmpController(this.level.emp);
+    this.particles = new ParticleSystem();
+
+    this.selectedShutterId = this.level.shutters[0]?.id || null;
+    this.draggingShutterId = null;
+    this.currentAim = null;
+    this.elapsed = 0;
+    this.levelTimer = 0;
+    this.loseReason = "";
+    this.statusMessage = "";
+    this.lastTimestamp = 0;
+    this.rafId = null;
+
+    this.settings = this._loadSettings();
+    this.records = this._loadRecords();
+    this._applySettings();
+  }
+
+  _loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          music: parsed.music !== false,
+          sfx: parsed.sfx !== false,
+          reducedFlash: Boolean(parsed.reducedFlash)
+        };
+      }
+    } catch {
+      // Ignore storage failures
+    }
+    return { music: true, sfx: true, reducedFlash: false };
+  }
+
+  _saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+    } catch {
+      // Ignore storage failures
+    }
+  }
+
+  _loadRecords() {
+    try {
+      const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore storage failures
+    }
+    return { bestTimes: {} };
+  }
+
+  _saveBestTime(levelId, timeSec) {
+    const prev = this.records.bestTimes[levelId];
+    if (prev === undefined || timeSec < prev) {
+      this.records.bestTimes[levelId] = Number(timeSec.toFixed(2));
+      try {
+        localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(this.records));
+      } catch {
+        // Ignore storage failures
+      }
+    }
+  }
+
+  _applySettings() {
+    this.audio.setMusicEnabled(this.settings.music);
+    this.audio.setSfxEnabled(this.settings.sfx);
+    document.body.classList.toggle("reduced-flash", this.settings.reducedFlash);
+  }
+
+  updateSetting(key, value) {
+    this.settings[key] = Boolean(value);
+    this._applySettings();
+    this._saveSettings();
+  }
+
+  start() {
+    this.ui.showMainMenu();
+    this.lastTimestamp = performance.now();
+    const tick = (now) => {
+      const rawDt = (now - this.lastTimestamp) / 1000;
+      this.lastTimestamp = now;
+      const dt = Math.min(0.05, Math.max(0, rawDt));
+      this.update(dt);
+      this.render();
+      this.input.endFrame();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  startLevel(levelNumber) {
+    this.audio.initOnInteraction();
+    this.currentLevelNumber = levelNumber;
+    this.level = buildLevelInstance(levelNumber);
+    this.player.setSpawn(this.level.spawn.x, this.level.spawn.y);
+    this.stroboscope.reset();
+    this.emp.configure(this.level.emp);
+    this.particles.reset();
+
+    this.selectedShutterId = this.level.shutters[0]?.id || null;
+    this.draggingShutterId = null;
+    this.levelTimer = 0;
+    this.loseReason = "";
+    this.statusMessage =
+      levelNumber === 1
+        ? "Click & drag Shutter A toward the spinning gear, then press [E] near the switch."
+        : "Dual-target sector active. Plan shutter usage around EMP lock pulses!";
+    this.state = GAME_STATE.PLAYING;
+    this.audio.setPaused(false);
+    this.ui.hideOverlay();
+    this.ui.setHudVisible(true);
+    this._syncAimPreview();
+  }
+
+  restartLevel() {
+    this.startLevel(this.currentLevelNumber);
+  }
+
+  togglePause() {
+    if (this.state === GAME_STATE.PLAYING) {
+      this.state = GAME_STATE.PAUSED;
+      this.audio.setPaused(true);
+      this.ui.showPauseMenu();
+    } else if (this.state === GAME_STATE.PAUSED) {
+      this.state = GAME_STATE.PLAYING;
+      this.audio.setPaused(false);
+      this.ui.hideOverlay();
+    }
+  }
+
+  returnToMenu() {
+    this.state = GAME_STATE.MENU;
+    this.audio.setPaused(true);
+    this.ui.setHudVisible(false);
+    this.ui.showMainMenu();
+  }
+
+  update(dt) {
+    this.elapsed += dt;
+
+    if (this.input.wasPressed("Escape")) {
+      if (this.state === GAME_STATE.PLAYING || this.state === GAME_STATE.PAUSED) {
+        this.togglePause();
+        return;
+      }
+    }
+
+    if (this.input.wasPressed("KeyR")) {
+      if (
+        this.state === GAME_STATE.PLAYING ||
+        this.state === GAME_STATE.PAUSED ||
+        this.state === GAME_STATE.LOSE ||
+        this.state === GAME_STATE.WIN
+      ) {
+        this.restartLevel();
+        return;
+      }
+    }
+
+    if (this.state !== GAME_STATE.PLAYING) {
+      this.particles.update(dt * 0.35, this.level.chutes);
+      return;
+    }
+
+    this.levelTimer += dt;
+    this._handleShutterControls(dt);
+    this._updateWorldSystems(dt);
+    this._checkGameplayOutcomes();
+    this.ui.updateHud(this.getHudSnapshot());
+  }
+
+  _handleShutterControls() {}
+  _updateWorldSystems() {}
+  _checkGameplayOutcomes() {}
+
+  _syncAimPreview() {
+    const selected = this.level.shutters.find((s) => s.id === this.selectedShutterId);
+    this.currentAim = selected
+      ? this.stroboscope.evaluateAim(selected, this.level.gears, this.level.platforms)
+      : null;
+  }
+
+  getHudSnapshot() {
+    return {
+      level: this.level,
+      timer: this.levelTimer,
+      gears: this.level.gears,
+      shutters: this.level.shutters,
+      selectedShutterId: this.selectedShutterId,
+      currentAim: this.currentAim,
+      hoppers: this.level.hoppers,
+      emp: this.emp.getHudStatus(),
+      statusMessage: this.statusMessage
+    };
+  }
+
+  render() {
+    this.renderer.render({
+      elapsed: this.elapsed,
+      level: this.level,
+      player: this.player,
+      selectedShutterId: this.selectedShutterId,
+      currentAim: this.currentAim,
+      stroboscope: this.stroboscope,
+      particles: this.particles,
+      emp: this.emp,
+      reducedFlash: this.settings.reducedFlash
+    });
+  }
+}
