@@ -804,5 +804,39 @@ export class GameRenderer {
 
     ctx.restore();
   }
-  _drawTutorialCallouts() {}
+  _drawTutorialCallouts(ctx, state) {
+    ctx.save();
+    ctx.font = "bold 11px Courier New";
+    ctx.textAlign = "center";
+
+    if (state.level.id === 1) {
+      this._drawStencilSign(ctx, 165, 535, "A / D: MOVE  |  W / SPACE: JUMP");
+      this._drawStencilSign(ctx, 405, 412, "DRAG DISC TO AIM  |  Q: BEAM MODE");
+      const gearFrozen = state.level.gears[0]?.wasFrozenOnce;
+      if (gearFrozen) {
+        this._drawStencilSign(ctx, 685, 345, "SAFE BOARDING GAP ACTIVE — CROSS NOW!");
+        this._drawStencilSign(ctx, 985, 370, "WATCH AUGER BEACON — JUMP WHEN SAFE!");
+      } else {
+        this._drawStencilSign(ctx, 685, 360, "AIM SHUTTER A HERE & PRESS [E]");
+      }
+    } else if (state.level.id === 2) {
+      this._drawStencilSign(ctx, 190, 650, "S1 / S2 -> TARGET GEAR ALPHA");
+      this._drawStencilSign(ctx, 610, 385, "UPPER LANE: S3 -> GEAR BETA");
+      this._drawStencilSign(ctx, 915, 515, "LOWER LANE: S4 -> GEAR BETA");
+    }
+
+    ctx.restore();
+  }
+
+  _drawStencilSign(ctx, x, y, text) {
+    const padX = 10;
+    const width = ctx.measureText(text).width + padX * 2;
+    ctx.fillStyle = "rgba(15, 11, 8, 0.78)";
+    ctx.fillRect(x - width * 0.5, y - 14, width, 20);
+    ctx.strokeStyle = "rgba(198, 128, 56, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - width * 0.5, y - 14, width, 20);
+    ctx.fillStyle = "#e8cfa2";
+    ctx.fillText(text, x, y);
+  }
 }
