@@ -89,9 +89,9 @@ export const LEVEL_DEFINITIONS = [
       { x: 272, y: 515, w: 112, h: 18, oneWay: true },
       { x: 554, y: 490, w: 279, h: 230 },
       { x: 565, y: 410, w: 105, h: 18, oneWay: true },
-      { x: 485, y: 335, w: 135, h: 20 },
+      { x: 485, y: 335, w: 135, h: 18, oneWay: true },
       { x: 645, y: 255, w: 112, h: 18, oneWay: true },
-      { x: 845, y: 465, w: 145, h: 20 },
+      { x: 845, y: 465, w: 145, h: 18, oneWay: true },
       { x: 895, y: 380, w: 105, h: 18, oneWay: true },
       { x: 745, y: 315, w: 100, h: 18, oneWay: true },
       { x: 965, y: 230, w: 297, h: 26 }
