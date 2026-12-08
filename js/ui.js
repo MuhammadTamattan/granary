@@ -216,8 +216,96 @@ export class GameUI {
       }
     });
   }
-  showPauseMenu() {}
-  showWinScreen() {}
-  showLoseScreen() {}
+  showPauseMenu() {
+    this._showCard(`
+      <div class="menu-kicker">SYSTEM SUSPENDED</div>
+      <h2 class="menu-title">Paused</h2>
+      <div class="menu-section">
+        <h3>Controls Reference</h3>
+        <ul class="controls-list">
+          <li><span class="keycap">A / D / Arrows</span>Move Left / Right</li>
+          <li><span class="keycap">W / Up / Space</span>Jump</li>
+          <li><span class="keycap">Click / Drag</span>Select &amp; Aim Shutter</li>
+          <li><span class="keycap">E</span>Fire Stroboscope</li>
+          <li><span class="keycap">Q</span>Toggle Beam Mode</li>
+          <li><span class="keycap">R</span>Restart Sector</li>
+        </ul>
+      </div>
+      <div class="menu-actions">
+        <button class="menu-btn menu-btn-primary" id="btn-resume">Resume [ESC]</button>
+        <button class="menu-btn" id="btn-restart-pause">Restart [R]</button>
+        <button class="menu-btn" id="btn-settings-pause">Settings</button>
+        <button class="menu-btn" id="btn-menu-pause">Main Menu</button>
+      </div>
+    `);
+
+    this.overlayRoot.querySelector("#btn-resume")?.addEventListener("click", () => {
+      this.handlers.onResume?.();
+    });
+    this.overlayRoot.querySelector("#btn-restart-pause")?.addEventListener("click", () => {
+      this.handlers.onRestart?.();
+    });
+    this.overlayRoot.querySelector("#btn-settings-pause")?.addEventListener("click", () => {
+      this.showSettings(true);
+    });
+    this.overlayRoot.querySelector("#btn-menu-pause")?.addEventListener("click", () => {
+      this.handlers.onReturnToMenu?.();
+    });
+  }
+
+  showWinScreen({ level, time, bestTime, hasNextLevel }) {
+    const bestLine = bestTime !== undefined ? `${bestTime.toFixed(2)}s` : `${time.toFixed(2)}s`;
+    this._showCard(`
+      <div class="menu-kicker" style="color:#68b86a;">AIRLOCK SEALED // SECTOR CLEARED</div>
+      <h2 class="menu-title">${level.name} Cleared</h2>
+      <div class="menu-section">
+        <div class="setting-row">
+          <span>Clear Time</span>
+          <strong>${time.toFixed(2)}s</strong>
+        </div>
+        <div class="setting-row">
+          <span>Best Recorded Time</span>
+          <strong style="color:#e2a43b;">${bestLine}</strong>
+        </div>
+      </div>
+      <div class="menu-actions">
+        ${hasNextLevel ? `<button class="menu-btn menu-btn-primary" id="btn-next-level">Proceed to Sector 0${level.id + 1}</button>` : ""}
+        <button class="menu-btn" id="btn-replay-win">Replay Sector</button>
+        <button class="menu-btn" id="btn-menu-win">Main Menu</button>
+      </div>
+    `);
+
+    this.overlayRoot.querySelector("#btn-next-level")?.addEventListener("click", () => {
+      this.handlers.onStartLevel?.(level.id + 1);
+    });
+    this.overlayRoot.querySelector("#btn-replay-win")?.addEventListener("click", () => {
+      this.handlers.onRestart?.();
+    });
+    this.overlayRoot.querySelector("#btn-menu-win")?.addEventListener("click", () => {
+      this.handlers.onReturnToMenu?.();
+    });
+  }
+
+  showLoseScreen({ level, time, reason }) {
+    this._showCard(`
+      <div class="menu-kicker" style="color:#d94336;">INCIDENT REPORT // FATAL HAZARD</div>
+      <h2 class="menu-title" style="color:#e86f64;">Signal Lost</h2>
+      <p class="menu-subtitle" style="color:#e8dcc8;">
+        Cause: <strong>${reason}</strong><br>
+        Sector: ${level.code} — ${level.name} (${time.toFixed(2)}s)
+      </p>
+      <div class="menu-actions">
+        <button class="menu-btn menu-btn-primary" id="btn-retry-lose">Retry Sector [R]</button>
+        <button class="menu-btn" id="btn-menu-lose">Main Menu</button>
+      </div>
+    `);
+
+    this.overlayRoot.querySelector("#btn-retry-lose")?.addEventListener("click", () => {
+      this.handlers.onRestart?.();
+    });
+    this.overlayRoot.querySelector("#btn-menu-lose")?.addEventListener("click", () => {
+      this.handlers.onReturnToMenu?.();
+    });
+  }
   updateHud() {}
 }
