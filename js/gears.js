@@ -93,7 +93,7 @@ export class IndustrialGear {
       y: this.y + this.deckOffsetY,
       w: this.deckHalfWidth * 2,
       h: 16,
-      oneWay: false,
+      oneWay: true,
       isGearDeck: true,
       gearId: this.id
     };
