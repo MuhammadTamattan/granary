@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G0736: Granary Stroboscope</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app-shell">
+    <main id="viewport-frame">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Granary Stroboscope Game Canvas"></canvas>
+      <div id="vignette-layer" aria-hidden="true"></div>
+      <div id="hud-root" class="hidden"></div>
+      <div id="overlay-root"></div>
+    </main>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
