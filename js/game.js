@@ -208,6 +208,17 @@ export class Game {
     const mouse = this.input.mouse;
     const shutters = this.level.shutters;
 
+    const hovered = shutters.find((s) => s.containsPoint(mouse.x, mouse.y)) || null;
+    this.hoverShutterId = hovered ? hovered.id : null;
+
+    if (this.draggingShutterId) {
+      this.canvas.style.cursor = "grabbing";
+    } else if (hovered) {
+      this.canvas.style.cursor = hovered.lockedByEmp ? "not-allowed" : "grab";
+    } else {
+      this.canvas.style.cursor = "crosshair";
+    }
+
     if (mouse.justDown) {
       this.audio.initOnInteraction();
       const hit = shutters.find((s) => s.containsPoint(mouse.x, mouse.y));
@@ -462,6 +473,7 @@ export class Game {
       level: this.level,
       player: this.player,
       selectedShutterId: this.selectedShutterId,
+      hoverShutterId: this.hoverShutterId,
       currentAim: this.currentAim,
       stroboscope: this.stroboscope,
       particles: this.particles,
