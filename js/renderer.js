@@ -128,8 +128,100 @@ export class GameRenderer {
     }
   }
 
-  _drawPlatforms() {}
-  _drawExitDoor() {}
+  _drawPlatforms(ctx, platforms) {
+    for (const p of platforms) {
+      if (p.oneWay) {
+        // Steel grated catwalk
+        ctx.fillStyle = "#3a2a1e";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = "#8a5a32";
+        ctx.fillRect(p.x, p.y, p.w, 4);
+        ctx.strokeStyle = "#1c130d";
+        ctx.lineWidth = 1.5;
+        for (let gx = p.x + 10; gx < p.x + p.w - 4; gx += 16) {
+          ctx.beginPath();
+          ctx.moveTo(gx, p.y + 4);
+          ctx.lineTo(gx - 6, p.y + p.h);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "#6c4526";
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+      } else {
+        // Heavy concrete / rusted iron terrace
+        const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+        grad.addColorStop(0, "#3a2c22");
+        grad.addColorStop(0.12, "#261d17");
+        grad.addColorStop(1, "#120d0a");
+        ctx.fillStyle = grad;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+
+        ctx.fillStyle = "#9c6231";
+        ctx.fillRect(p.x, p.y, p.w, 5);
+
+        ctx.strokeStyle = "#5c3b21";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+
+        // Rivets along top beam
+        ctx.fillStyle = "#c98b49";
+        for (let rx = p.x + 12; rx < p.x + p.w - 8; rx += 28) {
+          ctx.beginPath();
+          ctx.arc(rx, p.y + 11, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  _drawExitDoor(ctx, door, gears = []) {
+    const allSynced = gears.every((g) => g.wasFrozenOnce);
+    ctx.save();
+
+    // Door frame
+    ctx.fillStyle = "#221811";
+    ctx.fillRect(door.x - 6, door.y - 10, door.w + 12, door.h + 10);
+    ctx.strokeStyle = allSynced ? "#68b86a" : "#9c5c29";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(door.x - 6, door.y - 10, door.w + 12, door.h + 10);
+
+    // Door body
+    const doorGrad = ctx.createLinearGradient(door.x, door.y, door.x + door.w, door.y + door.h);
+    doorGrad.addColorStop(0, allSynced ? "#244028" : "#2f2219");
+    doorGrad.addColorStop(1, allSynced ? "#142416" : "#18110c");
+    ctx.fillStyle = doorGrad;
+    ctx.fillRect(door.x, door.y, door.w, door.h);
+
+    // Inner hatch bars
+    ctx.strokeStyle = allSynced ? "#7cd97f" : "#6b4324";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(door.x + 7, door.y + 8, door.w - 14, door.h - 14);
+
+    // Wheel handle
+    ctx.beginPath();
+    ctx.arc(door.x + door.w * 0.5, door.y + door.h * 0.54, 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Gear sync indicator LEDs above exit
+    const spacing = 16;
+    const startX = door.x + door.w * 0.5 - ((gears.length - 1) * spacing) / 2;
+    gears.forEach((g, idx) => {
+      const lx = startX + idx * spacing;
+      const ly = door.y - 20;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = g.wasFrozenOnce ? "#68b86a" : "#c65322";
+      ctx.fill();
+      ctx.strokeStyle = "#0e0a08";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    ctx.font = "bold 11px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillStyle = allSynced ? "#9be69d" : "#e2a43b";
+    ctx.fillText("EXIT", door.x + door.w * 0.5, door.y - 30);
+    ctx.restore();
+  }
   _drawGears() {}
   _drawHoppers() {}
   _drawShutters() {}
