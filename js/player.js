@@ -1,4 +1,4 @@
-import { PHYSICS, CANVAS_WIDTH, CANVAS_HEIGHT, integrateMotion } from "./physics.js";
+import { PHYSICS, CANVAS_WIDTH, CANVAS_HEIGHT } from "./physics.js";
 import { resolveHorizontalPlatforms, resolveVerticalPlatforms } from "./collision.js";
 
 export class Player {
@@ -73,8 +73,8 @@ export class Player {
       audio?.playJump();
     }
 
-    const prevBottom = this.y + this.h;
-    integrateMotion(this, dt);
+    // Separate X and Y axis integration/resolution to prevent floor overlap from triggering horizontal push-out
+    this.x += this.vx * dt;
 
     if (this.x < 12) {
       this.x = 12;
@@ -85,6 +85,11 @@ export class Player {
     }
 
     resolveHorizontalPlatforms(this, platforms);
+
+    const prevBottom = this.y + this.h;
+    this.vy = Math.min(this.vy + PHYSICS.gravity * dt, PHYSICS.maxFallSpeed);
+    this.y += this.vy * dt;
+
     resolveVerticalPlatforms(this, platforms, prevBottom);
 
     if (this.y > CANVAS_HEIGHT + 60) {
