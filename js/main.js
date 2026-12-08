@@ -35,4 +35,8 @@ function bootstrap() {
   game.start();
 }
 
-window.addEventListener("DOMContentLoaded", bootstrap);
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", bootstrap);
+} else {
+  bootstrap();
+}

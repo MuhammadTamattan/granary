@@ -29,10 +29,10 @@ Trapped inside an abandoned industrial grain elevator, you must operate rotatabl
 
 ## Launch Locally
 
-Because the game uses ES Modules (`<script type="module">`), serve the directory over a local HTTP server:
+Because the game uses ES Modules (`<script type="module">`), serve the directory over a local HTTP server using the included zero-dependency Node server:
 
 ```bash
-npx serve -l 4173 .
+node server.js
 ```
 
-Then open `http://localhost:4173` in a modern browser.
+Then open `http://127.0.0.1:4173` in a modern browser.
