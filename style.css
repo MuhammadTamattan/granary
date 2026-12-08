@@ -209,3 +209,206 @@ body {
   display: flex;
   gap: 6px;
 }
+
+#overlay-root {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+#overlay-root.active {
+  pointer-events: auto;
+  background: rgba(7, 5, 4, 0.78);
+  backdrop-filter: blur(2px);
+}
+
+.menu-card {
+  width: min(680px, 90%);
+  max-height: 90%;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #1f1813 0%, #120e0b 100%);
+  border: 2px solid var(--border-rust);
+  box-shadow:
+    0 0 0 1px #060403,
+    0 18px 48px rgba(0, 0, 0, 0.92),
+    inset 0 0 28px rgba(198, 83, 34, 0.08);
+  padding: 24px 28px;
+  border-radius: 4px;
+}
+
+.menu-kicker {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: var(--accent-rust);
+  margin-bottom: 4px;
+}
+
+.menu-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent-amber);
+  text-shadow: 0 2px 12px rgba(226, 164, 59, 0.28);
+  margin-bottom: 10px;
+}
+
+.menu-subtitle {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.menu-section {
+  background: rgba(12, 9, 7, 0.7);
+  border: 1px solid #3c2918;
+  padding: 12px 14px;
+  border-radius: 3px;
+  margin-bottom: 14px;
+}
+
+.menu-section h3 {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--accent-amber);
+  margin-bottom: 8px;
+}
+
+.menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-grain);
+  background: linear-gradient(180deg, #32241a 0%, #201711 100%);
+  border: 1px solid var(--border-brass);
+  padding: 10px 16px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.menu-btn:hover {
+  background: linear-gradient(180deg, #473222 0%, #2c1e15 100%);
+  border-color: var(--accent-amber);
+  transform: translateY(-1px);
+}
+
+.menu-btn:active {
+  transform: translateY(0);
+}
+
+.menu-btn-primary {
+  background: linear-gradient(180deg, #9f521e 0%, #6d3411 100%);
+  border-color: var(--accent-amber);
+  color: #fff4df;
+}
+
+.menu-btn-primary:hover {
+  background: linear-gradient(180deg, #bd6326 0%, #864116 100%);
+}
+
+.menu-btn-small {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.controls-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--text-grain);
+}
+
+.keycap {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-amber);
+  background: #140f0b;
+  border: 1px solid #593b21;
+  padding: 1px 6px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(107, 63, 29, 0.3);
+  font-size: 13px;
+}
+
+.setting-row:last-child {
+  border-bottom: none;
+}
+
+.level-card {
+  background: rgba(18, 14, 11, 0.9);
+  border: 1px solid var(--border-rust);
+  padding: 14px;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.level-card-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--accent-amber);
+}
+
+.level-card-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.pulse-warning {
+  animation: beaconPulse 0.7s infinite alternate;
+}
+
+@keyframes beaconPulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+body.reduced-flash .pulse-warning {
+  animation: none;
+  opacity: 0.95;
+}
