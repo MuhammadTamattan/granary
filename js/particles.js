@@ -81,4 +81,58 @@ export class ParticleSystem {
       }
     }
   }
+
+  emitSparks(x, y, color = "#f3b34c", count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 65 + Math.random() * 190;
+      this.bursts.push({
+        kind: "spark",
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45,
+        gravity: 380,
+        size: 1.5 + Math.random() * 2.2,
+        color,
+        life: 0,
+        maxLife: 0.25 + Math.random() * 0.35
+      });
+    }
+  }
+
+  emitSmoke(x, y, count = 6) {
+    for (let i = 0; i < count; i++) {
+      this.bursts.push({
+        kind: "smoke",
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 12,
+        vx: (Math.random() - 0.5) * 24,
+        vy: -22 - Math.random() * 30,
+        gravity: -8,
+        size: 10 + Math.random() * 14,
+        color: "rgba(95, 82, 70, 0.35)",
+        life: 0,
+        maxLife: 0.65 + Math.random() * 0.5
+      });
+    }
+  }
+
+  emitStrobeRing(x, y, color = "#f7d47c", maxRadius = 140) {
+    this.bursts.push({
+      kind: "ring",
+      x,
+      y,
+      radius: 12,
+      expandSpeed: maxRadius * 2.8,
+      color,
+      life: 0,
+      maxLife: 0.36
+    });
+  }
+
+  emitEmpArcs(x, y) {
+    this.emitStrobeRing(x, y, "#65d8ea", 180);
+    this.emitSparks(x, y, "#7ee8f7", 18);
+  }
 }
