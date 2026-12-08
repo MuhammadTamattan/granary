@@ -1,4 +1,4 @@
-��# G0736: Granary Stroboscope
+# G0736: Granary Stroboscope
 
 A 2D single-screen industrial horror puzzle game built with HTML5, CSS3, Vanilla JavaScript, and HTML5 Canvas.
 
@@ -8,8 +8,8 @@ Trapped inside an abandoned industrial grain elevator, you must operate rotatabl
 
 ## Playable Sectors
 
-- **Sector 01   The Silent Granary:** Guided tutorial chamber introducing movement, shutter alignment, stroboscope freezing, safe boarding gaps, and auger hoppers.
-- **Sector 02   The Locked Elevators:** Dual-target split-lane chamber with two independently controlled gears, four shutter switches, faster auger hoppers, and periodic EMP pulses that temporarily lock your most recently used shutter switch.
+- **Sector 01 - The Silent Granary:** Guided tutorial chamber introducing movement, shutter alignment, stroboscope freezing, safe boarding gaps, and auger hoppers.
+- **Sector 02 - The Locked Elevators:** Dual-target split-lane chamber with two independently controlled gears, four shutter switches, faster auger hoppers, and periodic EMP pulses that temporarily lock your most recently used shutter switch.
 
 ## Controls
 
@@ -29,7 +29,7 @@ Trapped inside an abandoned industrial grain elevator, you must operate rotatabl
 
 ## Launch Locally
 
-Because the game uses ES Modules (`<script type="module">`), serve the directory over a local HTTP server (for example using Node.js):
+Because the game uses ES Modules (`<script type="module">`), serve the directory over a local HTTP server:
 
 ```bash
 npx serve -l 4173 .
