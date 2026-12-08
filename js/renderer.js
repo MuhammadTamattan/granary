@@ -373,7 +373,80 @@ export class GameRenderer {
       ctx.restore();
     }
   }
-  _drawHoppers() {}
+  _drawHoppers(ctx, hoppers = []) {
+    for (const h of hoppers) {
+      ctx.save();
+      const isWarn = h.state === HOPPER_STATE.WARNING;
+      const isDanger = h.state === HOPPER_STATE.DANGEROUS;
+      const isIdle = h.state === HOPPER_STATE.IDLE;
+
+      if (isDanger) {
+        const g = ctx.createLinearGradient(h.x, h.y - 18, h.x, h.y + h.h);
+        g.addColorStop(0, "rgba(217, 67, 54, 0.36)");
+        g.addColorStop(1, "rgba(217, 67, 54, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(h.x - 4, h.y - 18, h.w + 8, h.h + 18);
+      }
+
+      ctx.fillStyle = "#221712";
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+      ctx.strokeStyle = isDanger ? "#e05245" : isWarn ? "#e8a538" : "#6b472b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.w, h.h);
+
+      const coils = 6;
+      const phase = (h.augerSpin % (Math.PI * 2)) / (Math.PI * 2);
+      ctx.strokeStyle = isDanger ? "#f28d79" : isWarn ? "#e6b865" : "#876346";
+      ctx.lineWidth = 3;
+      for (let i = 0; i <= coils; i++) {
+        const sx = h.x + ((i + phase) % (coils + 1)) * (h.w / (coils + 1));
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, h.y + h.h - 4);
+        ctx.lineTo(sx + 5, h.y + 4);
+        ctx.stroke();
+
+        if (isDanger) {
+          ctx.fillStyle = "#d94336";
+          ctx.beginPath();
+          ctx.moveTo(sx - 5, h.y);
+          ctx.lineTo(sx, h.y - 10);
+          ctx.lineTo(sx + 5, h.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const blink = Math.floor(this.time * 8) % 2 === 0;
+      const lampColor = isIdle
+        ? "#5c5347"
+        : isDanger
+          ? "#ff4a3d"
+          : isWarn
+            ? (blink ? "#ffca4f" : "#6e4b16")
+            : "#68b86a";
+
+      for (const lx of [h.x + 6, h.x + h.w - 6]) {
+        ctx.beginPath();
+        ctx.arc(lx, h.y - 4, 4, 0, Math.PI * 2);
+        ctx.fillStyle = lampColor;
+        ctx.fill();
+      }
+
+      ctx.font = "bold 10px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillStyle = isDanger ? "#ff8275" : isWarn ? "#ffd578" : "#9be69d";
+      const label = isIdle
+        ? "AUGER [STANDBY]"
+        : isDanger
+          ? `AUGER DANGER ${h.timer.toFixed(1)}s`
+          : isWarn
+            ? `AUGER WARN ${h.timer.toFixed(1)}s`
+            : `AUGER SAFE ${h.timer.toFixed(1)}s`;
+      ctx.fillText(label, h.x + h.w * 0.5, h.y - 14);
+
+      ctx.restore();
+    }
+  }
   _drawShutters(ctx, shutters, selectedShutterId, player) {
     for (const shutter of shutters) {
       const isSelected = shutter.id === selectedShutterId;
@@ -560,7 +633,77 @@ export class GameRenderer {
       ctx.restore();
     }
   }
-  _drawPlayer() {}
+  _drawPlayer(ctx, player) {
+    if (!player.alive) return;
+
+    ctx.save();
+    const cx = player.x + player.w * 0.5;
+    const cy = player.y + player.h * 0.5;
+
+    const flicker = 0.92 + Math.sin(player.lanternFlicker) * 0.08;
+    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, 78 * flicker);
+    halo.addColorStop(0, "rgba(247, 209, 128, 0.24)");
+    halo.addColorStop(1, "rgba(247, 209, 128, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 78, 0, Math.PI * 2);
+    ctx.fill();
+
+    const headX = cx + player.facing * 7;
+    const headY = player.y + 8;
+    const coneLen = 145;
+    const dirAngle = player.facing === 1 ? 0 : Math.PI;
+    const coneGrad = ctx.createRadialGradient(headX, headY, 4, headX, headY, coneLen);
+    coneGrad.addColorStop(0, "rgba(255, 232, 165, 0.26)");
+    coneGrad.addColorStop(1, "rgba(255, 232, 165, 0)");
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(headX, headY);
+    ctx.arc(headX, headY, coneLen, dirAngle - 0.34, dirAngle + 0.34);
+    ctx.closePath();
+    ctx.fill();
+
+    const stride = player.grounded && Math.abs(player.vx) > 25 ? Math.sin(player.walkCycle) * 5 : 0;
+    ctx.strokeStyle = "#3c322b";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, player.y + 30);
+    ctx.lineTo(cx - 5 - stride, player.y + player.h - 2);
+    ctx.moveTo(cx + 4, player.y + 30);
+    ctx.lineTo(cx + 5 + stride, player.y + player.h - 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#c98b3e";
+    ctx.strokeStyle = "#f2ce85";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(player.x + 3, player.y + 13, player.w - 6, 20, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#4d392b";
+    const packX = player.facing === 1 ? player.x + 1 : player.x + player.w - 7;
+    ctx.fillRect(packX, player.y + 15, 6, 14);
+
+    ctx.beginPath();
+    ctx.arc(cx, player.y + 9, 7.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#e5caa2";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, player.y + 7, 9, Math.PI, 0);
+    ctx.fillStyle = "#e8af3c";
+    ctx.fill();
+    ctx.fillRect(cx - 11, player.y + 6, 22, 3);
+
+    ctx.beginPath();
+    ctx.arc(headX, headY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff4bd";
+    ctx.fill();
+
+    ctx.restore();
+  }
   _drawParticles() {}
   _drawLightingAndFog() {}
   _drawTutorialCallouts() {}
