@@ -316,8 +316,123 @@ export class Game {
       this.statusMessage = "Strobe misaligned — drag the shutter disc until the beam turns green on a gear.";
     }
   }
-  _updateWorldSystems() {}
-  _checkGameplayOutcomes() {}
+  _updateWorldSystems(dt) {
+    const dynamicPlatforms = [...this.level.platforms];
+    let spinningCount = 0;
+
+    for (const gear of this.level.gears) {
+      gear.update(dt);
+      if (!gear.frozen) spinningCount++;
+      const deck = gear.getBoardingPlatform();
+      if (deck) dynamicPlatforms.push(deck);
+    }
+
+    const gearActivity = this.level.gears.length
+      ? spinningCount / this.level.gears.length
+      : 0;
+    this.audio.setGearActivity(gearActivity);
+
+    for (const shutter of this.level.shutters) {
+      shutter.update(dt);
+    }
+
+    this.stroboscope.update(dt);
+
+    for (const hopper of this.level.hoppers) {
+      hopper.update(dt);
+      if (hopper.justEnteredWarning) {
+        this.audio.playHopperWarning();
+        this.particles.emitSmoke(hopper.x + hopper.w * 0.5, hopper.y, 4);
+      }
+    }
+
+    const lockedShutter = this.emp.update(dt, this.level.shutters);
+    if (this.emp.justEnteredWarning) {
+      this.audio.playEmpWarning();
+      this.statusMessage = "EMP SURGE INCOMING — Switch lock imminent!";
+    }
+    if (this.emp.justTriggered) {
+      this.audio.playEmpActivation();
+      if (lockedShutter) {
+        this.audio.playEmpSwitchLock();
+        this.particles.emitEmpArcs(lockedShutter.x, lockedShutter.y);
+        this.statusMessage = `EMP LOCKED ${lockedShutter.label} for ${this.emp.lockDuration.toFixed(0)}s! Use another shutter.`;
+      }
+    }
+
+    this.player.update(dt, this.input, dynamicPlatforms, this.audio);
+    this.particles.update(dt, this.level.chutes);
+  }
+
+  _checkGameplayOutcomes() {
+    if (!this.player.alive) {
+      this._triggerLose("FELL INTO THE SILO ABYSS");
+      return;
+    }
+
+    for (const gear of this.level.gears) {
+      if (gear.collidesWithPlayer(this.player)) {
+        this.audio.playMetalGrind();
+        this.particles.emitSparks(
+          this.player.x + this.player.w * 0.5,
+          this.player.y + this.player.h * 0.5,
+          "#e65c40",
+          20
+        );
+        this._triggerLose(`CAUGHT IN ${gear.label}`);
+        return;
+      }
+    }
+
+    for (const hopper of this.level.hoppers) {
+      if (hopper.collidesWithPlayer(this.player)) {
+        this.audio.playMetalGrind();
+        this.particles.emitSparks(
+          this.player.x + this.player.w * 0.5,
+          this.player.y + this.player.h,
+          "#e65c40",
+          18
+        );
+        this._triggerLose(`SHREDDED BY ${hopper.label}`);
+        return;
+      }
+    }
+
+    if (aabbOverlap(this.player, this.level.exitDoor)) {
+      const allSynced = this.level.gears.every((g) => g.wasFrozenOnce);
+      if (allSynced) {
+        this._triggerWin();
+      } else {
+        this.statusMessage = "All target gears must be frozen & synced before escaping!";
+      }
+    }
+  }
+
+  _triggerWin() {
+    this.state = GAME_STATE.WIN;
+    this.audio.setPaused(true);
+    this.audio.playVictory();
+    this._saveBestTime(this.level.id, this.levelTimer);
+    this.ui.showWinScreen({
+      level: this.level,
+      time: this.levelTimer,
+      bestTime: this.records.bestTimes[this.level.id],
+      hasNextLevel: this.level.id < 2
+    });
+  }
+
+  _triggerLose(reason) {
+    this.player.alive = false;
+    this.loseReason = reason;
+    this.state = GAME_STATE.LOSE;
+    this.audio.setPaused(true);
+    this.audio.playDefeat();
+    this.ui.showLoseScreen({
+      level: this.level,
+      time: this.levelTimer,
+      reason
+    });
+  }
 
   _syncAimPreview() {
     const selected = this.level.shutters.find((s) => s.id === this.selectedShutterId);
