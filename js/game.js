@@ -35,6 +35,7 @@ export class Game {
 
     this.selectedShutterId = this.level.shutters[0]?.id || null;
     this.draggingShutterId = null;
+    this.hoverShutterId = null;
     this.currentAim = null;
     this.elapsed = 0;
     this.levelTimer = 0;
