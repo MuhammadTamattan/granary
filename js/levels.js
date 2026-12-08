@@ -86,8 +86,8 @@ export const LEVEL_DEFINITIONS = [
     platforms: [
       { x: 18, y: 580, w: 280, h: 140 },
       { x: 85, y: 492, w: 135, h: 18, oneWay: true },
-      { x: 285, y: 515, w: 92, h: 18, oneWay: true },
-      { x: 568, y: 490, w: 265, h: 230 },
+      { x: 272, y: 515, w: 112, h: 18, oneWay: true },
+      { x: 554, y: 490, w: 279, h: 230 },
       { x: 565, y: 410, w: 105, h: 18, oneWay: true },
       { x: 485, y: 335, w: 135, h: 20 },
       { x: 645, y: 255, w: 112, h: 18, oneWay: true },
