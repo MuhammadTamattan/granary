@@ -307,5 +307,153 @@ export class GameUI {
       this.handlers.onReturnToMenu?.();
     });
   }
-  updateHud() {}
+  _ensureHudBuilt() {
+    if (this._hudBuilt) return;
+    this.hudRoot.innerHTML = `
+      <div class="hud-top-bar">
+        <div class="hud-panel">
+          <div class="hud-panel-title">
+            <span id="hud-level-code">SECTOR 01</span>
+            <span id="hud-timer" class="hud-value">0.0s</span>
+          </div>
+          <div id="hud-level-name" class="hud-value" style="font-size:12px;">The Silent Granary</div>
+          <div id="hud-gear-row" class="hud-row" style="margin-top:5px;"></div>
+        </div>
+
+        <div class="hud-panel">
+          <div class="hud-panel-title">
+            <span>STROBOSCOPE OPTICS</span>
+            <span id="hud-shutter-mode" class="hud-badge badge-warn">FOCUSED</span>
+          </div>
+          <div class="hud-row">
+            <span id="hud-shutter-name" class="hud-value">S1 (0°)</span>
+            <span id="hud-align-badge" class="hud-badge badge-muted">AIMING</span>
+            <span id="hud-cooldown-text" class="hud-badge badge-safe">READY</span>
+          </div>
+          <div class="hud-meter"><div id="hud-cooldown-fill" class="hud-meter-fill" style="width:100%;"></div></div>
+        </div>
+
+        <div class="hud-panel">
+          <div class="hud-panel-title">
+            <span>HAZARD TELEMETRY</span>
+            <span id="hud-emp-badge" class="hud-badge badge-muted">EMP OFFLINE</span>
+          </div>
+          <div id="hud-hopper-row" class="hud-row"></div>
+          <div id="hud-emp-lock-row" class="hud-row" style="margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-bar">
+        <div id="hud-prompt" class="hud-prompt-box">Calibrate shutter disc...</div>
+        <div class="hud-actions">
+          <button class="menu-btn menu-btn-small" id="hud-btn-restart">Restart [R]</button>
+          <button class="menu-btn menu-btn-small" id="hud-btn-pause">Pause [ESC]</button>
+        </div>
+      </div>
+    `;
+
+    this.hudRoot.querySelector("#hud-btn-restart")?.addEventListener("click", () => {
+      this.handlers.onRestart?.();
+    });
+    this.hudRoot.querySelector("#hud-btn-pause")?.addEventListener("click", () => {
+      this.handlers.onPause?.();
+    });
+    this._hudBuilt = true;
+  }
+
+  updateHud(snap) {
+    this._ensureHudBuilt();
+
+    this.hudRoot.querySelector("#hud-level-code").textContent = snap.level.code;
+    this.hudRoot.querySelector("#hud-level-name").textContent = snap.level.name;
+    this.hudRoot.querySelector("#hud-timer").textContent = `${snap.timer.toFixed(1)}s`;
+
+    // Gears + Safe Boarding Gap indicators
+    const gearRow = this.hudRoot.querySelector("#hud-gear-row");
+    gearRow.innerHTML = snap.gears
+      .map((g) => {
+        if (g.frozen && g.safeGapAligned) {
+          return `<span class="hud-badge badge-safe">${g.id}: SAFE GAP ${g.freezeTimer.toFixed(1)}s</span>`;
+        }
+        return `<span class="hud-badge badge-warn">${g.id}: SPINNING</span>`;
+      })
+      .join("");
+
+    // Shutter alignment & cooldown
+    const selected = snap.shutters.find((s) => s.id === snap.selectedShutterId) || snap.shutters[0];
+    if (selected) {
+      const mode = selected.getMode();
+      this.hudRoot.querySelector("#hud-shutter-mode").textContent = `${mode.label} [Q]`;
+      this.hudRoot.querySelector("#hud-shutter-name").textContent = `${selected.label} (${selected.getAngleDegrees()}°)`;
+
+      const alignBadge = this.hudRoot.querySelector("#hud-align-badge");
+      if (selected.lockedByEmp) {
+        alignBadge.className = "hud-badge badge-emp";
+        alignBadge.textContent = "EMP LOCKED";
+      } else if (snap.currentAim?.alignedGear) {
+        alignBadge.className = "hud-badge badge-safe";
+        alignBadge.textContent = `LOCKED -> ${snap.currentAim.alignedGear.id}`;
+      } else {
+        alignBadge.className = "hud-badge badge-muted";
+        alignBadge.textContent = "UNALIGNED";
+      }
+
+      const cdBadge = this.hudRoot.querySelector("#hud-cooldown-text");
+      const cdFill = this.hudRoot.querySelector("#hud-cooldown-fill");
+      if (selected.cooldownTimer > 0) {
+        const readyPct = Math.round((1 - selected.cooldownTimer / mode.cooldown) * 100);
+        cdBadge.className = "hud-badge badge-warn";
+        cdBadge.textContent = `${selected.cooldownTimer.toFixed(1)}s`;
+        cdFill.style.width = `${readyPct}%`;
+      } else {
+        cdBadge.className = "hud-badge badge-safe";
+        cdBadge.textContent = "FLASH READY";
+        cdFill.style.width = "100%";
+      }
+    }
+
+    // Hopper status
+    const hopperRow = this.hudRoot.querySelector("#hud-hopper-row");
+    hopperRow.innerHTML = snap.hoppers
+      .map((h, idx) => {
+        const tag = snap.hoppers.length > 1 ? `H${idx + 1}` : "AUGER";
+        if (h.state === HOPPER_STATE.DANGEROUS) {
+          return `<span class="hud-badge badge-danger">${tag}: DANGER ${h.timer.toFixed(1)}s</span>`;
+        }
+        if (h.state === HOPPER_STATE.WARNING) {
+          return `<span class="hud-badge badge-warn pulse-warning">${tag}: WARN ${h.timer.toFixed(1)}s</span>`;
+        }
+        if (h.state === HOPPER_STATE.IDLE) {
+          return `<span class="hud-badge badge-muted">${tag}: STANDBY</span>`;
+        }
+        return `<span class="hud-badge badge-safe">${tag}: SAFE ${h.timer.toFixed(1)}s</span>`;
+      })
+      .join("");
+
+    // EMP countdown & lock status
+    const empBadge = this.hudRoot.querySelector("#hud-emp-badge");
+    const empLockRow = this.hudRoot.querySelector("#hud-emp-lock-row");
+    if (!snap.emp.enabled) {
+      empBadge.className = "hud-badge badge-muted";
+      empBadge.textContent = "EMP: NONE";
+      empLockRow.innerHTML = "";
+    } else {
+      if (snap.emp.state === EMP_STATE.WARNING) {
+        empBadge.className = "hud-badge badge-emp pulse-warning";
+        empBadge.textContent = `EMP SURGE: ${snap.emp.countdown.toFixed(1)}s!`;
+      } else {
+        empBadge.className = "hud-badge badge-emp";
+        empBadge.textContent = `EMP IN ${snap.emp.countdown.toFixed(1)}s`;
+      }
+      if (snap.emp.lockedShutterId) {
+        empLockRow.innerHTML = `<span class="hud-badge badge-danger">LOCKED: ${snap.emp.lockedShutterId} (${snap.emp.lockTimer.toFixed(1)}s)</span>`;
+      } else if (snap.emp.lastUsedShutterId) {
+        empLockRow.innerHTML = `<span class="hud-badge badge-muted">TARGETED: ${snap.emp.lastUsedShutterId}</span>`;
+      } else {
+        empLockRow.innerHTML = `<span class="hud-badge badge-muted">NO SWITCH USED YET</span>`;
+      }
+    }
+
+    this.hudRoot.querySelector("#hud-prompt").textContent = snap.statusMessage;
+  }
 }
