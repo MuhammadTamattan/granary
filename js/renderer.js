@@ -229,6 +229,8 @@ export class GameRenderer {
 
       const safe = gear.frozen && gear.safeGapAligned;
       const expiring = gear.isExpiringSoon();
+      const jitterX = expiring ? Math.sin(this.time * 48) * 1.8 : 0;
+      ctx.translate(jitterX, 0);
 
       // Subtle danger or safe aura
       const aura = ctx.createRadialGradient(0, 0, gear.radius * 0.4, 0, 0, gear.radius + 26);
@@ -359,6 +361,20 @@ export class GameRenderer {
         ctx.strokeStyle = expiring ? "#f09c38" : "#8df090";
         ctx.lineWidth = 4;
         ctx.stroke();
+      }
+
+      if (!safe) {
+        const dir = Math.sign(gear.angularSpeed) || 1;
+        ctx.strokeStyle = "rgba(226, 164, 59, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, gear.radius + 11, -0.5, 0.5);
+        ctx.stroke();
+        const tipA = dir > 0 ? 0.5 : -0.5;
+        ctx.beginPath();
+        ctx.arc(Math.cos(tipA) * (gear.radius + 11), Math.sin(tipA) * (gear.radius + 11), 3, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(226, 164, 59, 0.6)";
+        ctx.fill();
       }
 
       // Gear label & status badge
