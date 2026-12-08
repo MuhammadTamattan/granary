@@ -259,6 +259,14 @@ export class Game {
       }
     }
 
+    if (this.input.wasPressed("Tab") && shutters.length > 1) {
+      const idx = shutters.findIndex((s) => s.id === this.selectedShutterId);
+      const next = shutters[(idx + 1) % shutters.length];
+      this.selectedShutterId = next.id;
+      this.audio.playShutterClick();
+      this.statusMessage = `Selected ${next.label} (${next.getAngleDegrees()}°)`;
+    }
+
     if (this.input.wasPressed("KeyQ") && activeShutter) {
       this.audio.initOnInteraction();
       const mode = activeShutter.toggleMode();

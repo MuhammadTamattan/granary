@@ -45,6 +45,7 @@ export class InputController {
     const code = e.code;
     if (
       code === "Space" ||
+      code === "Tab" ||
       code === "ArrowUp" ||
       code === "ArrowDown" ||
       code === "ArrowLeft" ||
