@@ -335,6 +335,10 @@ export class Game {
     for (const gear of this.level.gears) {
       gear.update(dt);
       if (!gear.frozen) spinningCount++;
+      if (gear.isExpiringSoon() && gear.grindWarnCooldown <= 0) {
+        gear.grindWarnCooldown = 0.45;
+        this.audio.playShutterClick();
+      }
       const deck = gear.getBoardingPlatform();
       if (deck) dynamicPlatforms.push(deck);
     }
