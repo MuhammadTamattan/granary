@@ -203,7 +203,119 @@ export class Game {
     this.ui.updateHud(this.getHudSnapshot());
   }
 
-  _handleShutterControls() {}
+  _handleShutterControls(dt) {
+    const mouse = this.input.mouse;
+    const shutters = this.level.shutters;
+
+    if (mouse.justDown) {
+      this.audio.initOnInteraction();
+      const hit = shutters.find((s) => s.containsPoint(mouse.x, mouse.y));
+      if (hit) {
+        this.selectedShutterId = hit.id;
+        if (hit.lockedByEmp) {
+          this.statusMessage = `${hit.label} is EMP-LOCKED (${hit.empLockTimer.toFixed(1)}s remaining)!`;
+          this.audio.playEmpSwitchLock();
+        } else {
+          this.draggingShutterId = hit.id;
+          this.audio.playShutterClick();
+        }
+      }
+    }
+
+    if (mouse.down && this.draggingShutterId) {
+      const dragged = shutters.find((s) => s.id === this.draggingShutterId);
+      if (dragged && !dragged.lockedByEmp) {
+        dragged.aimToward(mouse.x, mouse.y);
+      } else {
+        this.draggingShutterId = null;
+      }
+    }
+
+    if (mouse.justUp) {
+      this.draggingShutterId = null;
+    }
+
+    const activeShutter =
+      shutters.find((s) => s.id === this.selectedShutterId) || shutters[0] || null;
+
+    if (activeShutter && !activeShutter.lockedByEmp) {
+      if (this.input.keysDown.has("BracketLeft") || this.input.keysDown.has("KeyJ")) {
+        activeShutter.rotateBy(-1.85 * dt);
+      }
+      if (this.input.keysDown.has("BracketRight") || this.input.keysDown.has("KeyL")) {
+        activeShutter.rotateBy(1.85 * dt);
+      }
+    }
+
+    if (this.input.wasPressed("KeyQ") && activeShutter) {
+      this.audio.initOnInteraction();
+      const mode = activeShutter.toggleMode();
+      this.audio.playShutterClick();
+      this.statusMessage = `${activeShutter.label} mode: ${mode.label} (±${mode.spreadDeg}° spread, ${mode.freezeDuration.toFixed(1)}s freeze)`;
+    }
+
+    if (this.input.wasPressed("KeyE")) {
+      this.audio.initOnInteraction();
+      const nearby = this._findNearestShutterInRange();
+      if (!nearby) {
+        this.statusMessage = "Stand next to a shutter switch to fire its stroboscope [E].";
+      } else {
+        this.selectedShutterId = nearby.id;
+        if (nearby.lockedByEmp) {
+          this.statusMessage = `${nearby.label} is EMP-LOCKED (${nearby.empLockTimer.toFixed(1)}s)! Use another switch.`;
+          this.audio.playEmpSwitchLock();
+        } else if (!nearby.canFire()) {
+          this.statusMessage = `${nearby.label} recharging (${nearby.cooldownTimer.toFixed(1)}s)...`;
+        } else {
+          this._fireShutter(nearby);
+        }
+      }
+    }
+
+    this._syncAimPreview();
+  }
+
+  _findNearestShutterInRange() {
+    const pc = this.player.getCenter();
+    let best = null;
+    let bestDist = Infinity;
+    for (const s of this.level.shutters) {
+      if (!s.isPlayerInRange(this.player)) continue;
+      const d = Math.hypot(pc.x - s.x, pc.y - s.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  _fireShutter(shutter) {
+    this.emp.recordSwitchUsage(shutter.id);
+    const result = this.stroboscope.firePulse(
+      shutter,
+      this.level.gears,
+      this.level.platforms,
+      this.settings.reducedFlash
+    );
+    this.audio.playStrobeFlash(result.aligned);
+
+    if (result.aligned && result.frozenGear) {
+      this.audio.playGearFreeze();
+      this.particles.emitStrobeRing(result.frozenGear.x, result.frozenGear.y, "#9be69d", 145);
+      this.particles.emitSparks(result.frozenGear.x, result.frozenGear.y, "#f7dc84", 18);
+
+      for (const h of this.level.hoppers) {
+        if (h.state === HOPPER_STATE.IDLE) {
+          h.activate();
+        }
+      }
+      this.statusMessage = `${result.frozenGear.label} FROZEN! Cross the Safe Boarding Gap (${result.frozenGear.freezeTimer.toFixed(1)}s)!`;
+    } else {
+      this.particles.emitSparks(result.aim.endX, result.aim.endY, "#e89c41", 10);
+      this.statusMessage = "Strobe misaligned — drag the shutter disc until the beam turns green on a gear.";
+    }
+  }
   _updateWorldSystems() {}
   _checkGameplayOutcomes() {}
 
