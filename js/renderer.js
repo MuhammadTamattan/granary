@@ -374,9 +374,192 @@ export class GameRenderer {
     }
   }
   _drawHoppers() {}
-  _drawShutters() {}
-  _drawAimPreview() {}
-  _drawActiveBeams() {}
+  _drawShutters(ctx, shutters, selectedShutterId, player) {
+    for (const shutter of shutters) {
+      const isSelected = shutter.id === selectedShutterId;
+      const inRange = player ? shutter.isPlayerInRange(player) : false;
+
+      ctx.save();
+      ctx.translate(shutter.x, shutter.y);
+
+      // Pedestal mount down to platform
+      ctx.fillStyle = "#2b1f17";
+      ctx.fillRect(-8, 12, 16, 32);
+      ctx.strokeStyle = "#664125";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-8, 12, 16, 32);
+
+      // Interaction range indicator when player approaches
+      if (inRange && !shutter.lockedByEmp) {
+        ctx.beginPath();
+        ctx.arc(0, 0, shutter.radius + 11, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(226, 164, 59, 0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Selection reticle
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(0, 0, shutter.radius + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = shutter.lockedByEmp ? "#5dc4d6" : "#f5d37a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Shutter disc housing
+      ctx.beginPath();
+      ctx.arc(0, 0, shutter.radius, 0, Math.PI * 2);
+      ctx.fillStyle = shutter.lockedByEmp ? "#18272b" : "#2e2118";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = shutter.lockedByEmp
+        ? "#5dc4d6"
+        : isSelected
+          ? "#f5d37a"
+          : "#9c6836";
+      ctx.stroke();
+
+      // Rotatable aperture & lens barrel
+      ctx.save();
+      ctx.rotate(shutter.angle);
+
+      // Shutter slit blades
+      ctx.strokeStyle = shutter.lockedByEmp ? "#467d87" : "#704d2c";
+      ctx.lineWidth = 2;
+      for (let b = -10; b <= 10; b += 7) {
+        ctx.beginPath();
+        ctx.moveTo(-14, b);
+        ctx.lineTo(10, b);
+        ctx.stroke();
+      }
+
+      // Projector snout & drag handle knob
+      ctx.fillStyle = shutter.lockedByEmp ? "#386b75" : "#c7863a";
+      ctx.fillRect(shutter.radius - 8, -5, 14, 10);
+      ctx.beginPath();
+      ctx.arc(shutter.radius + 7, 0, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = shutter.lockedByEmp ? "#7be2f2" : "#ffdf85";
+      ctx.fill();
+      ctx.strokeStyle = "#140e09";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Center bulb flash glow
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fillStyle = shutter.lockedByEmp
+        ? "#5dc4d6"
+        : shutter.pulseGlow > 0
+          ? "#fff3be"
+          : "#e2a43b";
+      ctx.fill();
+
+      // EMP lock icon & timer
+      if (shutter.lockedByEmp) {
+        ctx.strokeStyle = "#7ce7f7";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -14);
+        ctx.lineTo(14, 14);
+        ctx.moveTo(14, -14);
+        ctx.lineTo(-14, 14);
+        ctx.stroke();
+
+        ctx.font = "bold 10px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#7ce7f7";
+        ctx.fillText(`EMP LOCK ${shutter.empLockTimer.toFixed(1)}s`, 0, -shutter.radius - 14);
+      } else {
+        ctx.font = "bold 10px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillStyle = inRange ? "#ffe596" : "#d1b38a";
+        const tag = inRange
+          ? `${shutter.label} [E] FIRE`
+          : `${shutter.label} (${shutter.getAngleDegrees()}°)`;
+        ctx.fillText(tag, 0, -shutter.radius - 13);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _drawAimPreview(ctx, state) {
+    const shutter = state.level.shutters.find((s) => s.id === state.selectedShutterId);
+    if (!shutter || shutter.lockedByEmp) return;
+
+    const aim = state.currentAim;
+    if (!aim) return;
+
+    ctx.save();
+    const aligned = Boolean(aim.alignedGear);
+    const len = Math.min(aim.hitDist, 720);
+
+    // Translucent sight cone
+    ctx.beginPath();
+    ctx.moveTo(aim.originX, aim.originY);
+    ctx.arc(aim.originX, aim.originY, len, aim.angle - aim.spreadRad, aim.angle + aim.spreadRad);
+    ctx.closePath();
+    ctx.fillStyle = aligned
+      ? "rgba(104, 184, 106, 0.14)"
+      : "rgba(226, 164, 59, 0.08)";
+    ctx.fill();
+
+    // Dashed centerline guide
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = aligned
+      ? "rgba(142, 240, 144, 0.72)"
+      : "rgba(245, 206, 110, 0.45)";
+    ctx.lineWidth = aligned ? 2.2 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(aim.originX, aim.originY);
+    ctx.lineTo(aim.endX, aim.endY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Target lock reticle on gear when aligned
+    if (aligned) {
+      ctx.beginPath();
+      ctx.arc(aim.alignedGear.x, aim.alignedGear.y, 16, 0, Math.PI * 2);
+      ctx.strokeStyle = "#8df090";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawActiveBeams(ctx, beams = []) {
+    for (const beam of beams) {
+      const alpha = Math.max(0, 1 - beam.life / beam.maxLife);
+      const len = Math.hypot(beam.x2 - beam.x1, beam.y2 - beam.y1);
+      ctx.save();
+
+      ctx.beginPath();
+      ctx.moveTo(beam.x1, beam.y1);
+      ctx.arc(beam.x1, beam.y1, len, beam.angle - beam.spreadRad, beam.angle + beam.spreadRad);
+      ctx.closePath();
+      ctx.fillStyle = beam.aligned
+        ? `rgba(255, 244, 184, ${alpha * 0.42})`
+        : `rgba(235, 178, 86, ${alpha * 0.25})`;
+      ctx.fill();
+
+      ctx.strokeStyle = beam.aligned
+        ? `rgba(255, 250, 224, ${alpha * 0.95})`
+        : `rgba(245, 194, 98, ${alpha * 0.7})`;
+      ctx.lineWidth = beam.aligned ? 6 : 3;
+      ctx.beginPath();
+      ctx.moveTo(beam.x1, beam.y1);
+      ctx.lineTo(beam.x2, beam.y2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
   _drawPlayer() {}
   _drawParticles() {}
   _drawLightingAndFog() {}
