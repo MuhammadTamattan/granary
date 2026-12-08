@@ -704,7 +704,105 @@ export class GameRenderer {
 
     ctx.restore();
   }
-  _drawParticles() {}
-  _drawLightingAndFog() {}
+  _drawParticles(ctx, particles) {
+    ctx.save();
+    for (const d of particles.dust) {
+      ctx.fillStyle = `rgba(222, 188, 132, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const g of particles.grain) {
+      const fade = 1 - g.life / g.maxLife;
+      ctx.fillStyle = `rgba(218, 174, 88, ${fade * 0.72})`;
+      ctx.fillRect(g.x, g.y, g.size, g.size * 1.4);
+    }
+
+    for (const p of particles.bursts) {
+      const alpha = Math.max(0, 1 - p.life / p.maxLife);
+      if (p.kind === "ring") {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (p.kind === "smoke") {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (1 + p.life), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(92, 78, 65, ${alpha * 0.28})`;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = alpha;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawLightingAndFog(ctx, state) {
+    ctx.save();
+
+    // Flickering overhead industrial lamps
+    for (const light of state.level.lights) {
+      const flickerNoise = Math.sin(this.time * 13 + light.x) * Math.cos(this.time * 7.3 + light.y);
+      const dim = state.reducedFlash ? 0.94 : 1 - Math.max(0, flickerNoise) * (light.flicker ?? 0.3);
+
+      // Lamp fixture
+      ctx.fillStyle = "#3c2a1c";
+      ctx.fillRect(light.x - 14, light.y - 10, 28, 10);
+      ctx.beginPath();
+      ctx.arc(light.x, light.y + 2, 5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 224, 150, ${0.85 * dim})`;
+      ctx.fill();
+
+      // Light cone
+      const lg = ctx.createRadialGradient(light.x, light.y + 4, 8, light.x, light.y + 80, light.radius);
+      lg.addColorStop(0, light.color);
+      lg.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(light.x, light.y + 70, light.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle atmospheric fog drift near pit floor
+    const fogOffset = Math.sin(this.time * 0.45) * 40;
+    const fogGrad = ctx.createLinearGradient(0, CANVAS_HEIGHT - 140, 0, CANVAS_HEIGHT);
+    fogGrad.addColorStop(0, "rgba(38, 28, 20, 0)");
+    fogGrad.addColorStop(1, "rgba(28, 20, 14, 0.55)");
+    ctx.fillStyle = fogGrad;
+    ctx.fillRect(fogOffset - 40, CANVAS_HEIGHT - 140, CANVAS_WIDTH + 80, 140);
+
+    // EMP warning & wave effect
+    if (state.emp && state.emp.enabled) {
+      if (state.emp.state === EMP_STATE.WARNING) {
+        const pulse = state.reducedFlash ? 0.14 : 0.08 + Math.abs(Math.sin(this.time * 9)) * 0.12;
+        ctx.strokeStyle = `rgba(93, 196, 214, ${pulse * 2.2})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(4, 4, CANVAS_WIDTH - 8, CANVAS_HEIGHT - 8);
+      }
+      if (state.emp.pulseWave > 0) {
+        const r = (1 - state.emp.pulseWave) * 900;
+        ctx.beginPath();
+        ctx.arc(CANVAS_WIDTH * 0.5, CANVAS_HEIGHT * 0.45, r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(110, 226, 245, ${state.emp.pulseWave * (state.reducedFlash ? 0.35 : 0.7)})`;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
+    }
+
+    // Stroboscope screen flash overlay (respects reducedFlash)
+    if (state.stroboscope.screenFlash > 0) {
+      ctx.fillStyle = `rgba(255, 242, 198, ${state.stroboscope.screenFlash})`;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+
+    ctx.restore();
+  }
   _drawTutorialCallouts() {}
 }
