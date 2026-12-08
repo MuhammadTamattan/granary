@@ -223,4 +223,28 @@ function stepPhysics(player, level, stroboscope, emp, dt, inputOverrides = {}) {
   assert.ok(reachedL2Exit, `Player must reach Level 2 Exit Door (x=${player.x.toFixed(1)}, y=${player.y.toFixed(1)})`);
 }
 
+// 6. Test lethal collisions (spinning gear and dangerous hopper) and full level reset
+{
+  const level = buildLevelInstance(1);
+  const g1 = level.gears[0];
+  const h1 = level.hoppers[0];
+  const gearVictim = new Player(g1.x - 10, g1.y - 10);
+  assert.equal(g1.collidesWithPlayer(gearVictim), true, "Spinning gear must collide with player");
+
+  g1.triggerStrobeFreeze(5.0);
+  for (let i = 0; i < 15; i++) g1.update(1 / 60);
+  assert.equal(g1.collidesWithPlayer(gearVictim), false, "Frozen aligned gear must not harm player");
+
+  h1.activate();
+  while (h1.state !== HOPPER_STATE.DANGEROUS) h1.update(1 / 60);
+  const hopperVictim = new Player(h1.x + 20, h1.y - 20);
+  assert.equal(h1.collidesWithPlayer(hopperVictim), true, "Dangerous hopper must collide with player");
+
+  // Reset restores initial states
+  g1.reset();
+  h1.reset();
+  assert.equal(g1.frozen, false);
+  assert.equal(h1.state, HOPPER_STATE.IDLE);
+}
+
 console.log("ALL VERIFICATION CHECKS PASSED");
