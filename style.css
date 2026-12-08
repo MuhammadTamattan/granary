@@ -1,0 +1,68 @@
+:root {
+  --bg-void: #0b0908;
+  --bg-charcoal: #171310;
+  --bg-panel: rgba(20, 16, 13, 0.92);
+  --bg-panel-solid: #1a1410;
+  --border-rust: #6b3f1d;
+  --border-brass: #a87433;
+  --text-grain: #e8dcc8;
+  --text-muted: #9e8d77;
+  --accent-amber: #e2a43b;
+  --accent-rust: #c65322;
+  --accent-safe: #68b86a;
+  --accent-danger: #d94336;
+  --accent-emp: #5dc4d6;
+  --font-display: "Courier New", Consolas, "Lucida Console", monospace;
+  --font-ui: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #1d1612 0%, #0d0a08 70%, #050404 100%);
+  color: var(--text-grain);
+  font-family: var(--font-ui);
+}
+
+#app-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+#viewport-frame {
+  position: relative;
+  width: min(100%, calc((100vh - 16px) * (16 / 9)));
+  aspect-ratio: 16 / 9;
+  background: #0d0a08;
+  border: 2px solid var(--border-rust);
+  box-shadow:
+    0 0 0 1px #040302,
+    0 24px 60px rgba(0, 0, 0, 0.9),
+    inset 0 0 40px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #120e0b;
+  cursor: crosshair;
+}
+
+.hidden {
+  display: none !important;
+}
