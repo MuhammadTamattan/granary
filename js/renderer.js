@@ -20,7 +20,7 @@ export class GameRenderer {
     this._drawExitDoor(ctx, state.level.exitDoor, state.level.gears);
     this._drawGears(ctx, state.level.gears);
     this._drawHoppers(ctx, state.level.hoppers);
-    this._drawShutters(ctx, state.level.shutters, state.selectedShutterId, state.player);
+    this._drawShutters(ctx, state.level.shutters, state.selectedShutterId, state.hoverShutterId, state.player);
     this._drawAimPreview(ctx, state);
     this._drawActiveBeams(ctx, state.stroboscope.activeBeams);
     this._drawPlayer(ctx, state.player);
@@ -447,9 +447,10 @@ export class GameRenderer {
       ctx.restore();
     }
   }
-  _drawShutters(ctx, shutters, selectedShutterId, player) {
+  _drawShutters(ctx, shutters, selectedShutterId, hoverShutterId, player) {
     for (const shutter of shutters) {
       const isSelected = shutter.id === selectedShutterId;
+      const isHovered = shutter.id === hoverShutterId;
       const inRange = player ? shutter.isPlayerInRange(player) : false;
 
       ctx.save();
@@ -473,12 +474,12 @@ export class GameRenderer {
         ctx.setLineDash([]);
       }
 
-      // Selection reticle
-      if (isSelected) {
+      // Selection & hover reticles
+      if (isSelected || isHovered) {
         ctx.beginPath();
-        ctx.arc(0, 0, shutter.radius + 7, 0, Math.PI * 2);
-        ctx.strokeStyle = shutter.lockedByEmp ? "#5dc4d6" : "#f5d37a";
-        ctx.lineWidth = 2;
+        ctx.arc(0, 0, shutter.radius + (isHovered ? 9 : 7), 0, Math.PI * 2);
+        ctx.strokeStyle = shutter.lockedByEmp ? "#5dc4d6" : isHovered ? "#ffe99f" : "#f5d37a";
+        ctx.lineWidth = isHovered ? 2.6 : 2;
         ctx.stroke();
       }
 
