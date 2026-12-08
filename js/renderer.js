@@ -222,7 +222,157 @@ export class GameRenderer {
     ctx.fillText("EXIT", door.x + door.w * 0.5, door.y - 30);
     ctx.restore();
   }
-  _drawGears() {}
+  _drawGears(ctx, gears) {
+    for (const gear of gears) {
+      ctx.save();
+      ctx.translate(gear.x, gear.y);
+
+      const safe = gear.frozen && gear.safeGapAligned;
+      const expiring = gear.isExpiringSoon();
+
+      // Subtle danger or safe aura
+      const aura = ctx.createRadialGradient(0, 0, gear.radius * 0.4, 0, 0, gear.radius + 26);
+      if (safe) {
+        aura.addColorStop(0, "rgba(104, 184, 106, 0.2)");
+        aura.addColorStop(1, "rgba(104, 184, 106, 0)");
+      } else {
+        aura.addColorStop(0, "rgba(198, 83, 34, 0.16)");
+        aura.addColorStop(1, "rgba(198, 83, 34, 0)");
+      }
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, gear.radius + 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating gear wheel body
+      ctx.save();
+      ctx.rotate(gear.angle);
+
+      const teeth = gear.teeth;
+      const outerR = gear.radius;
+      const rootR = gear.radius - 13;
+      const innerR = gear.radius - 26;
+
+      // Draw gear teeth around perimeter, skipping the safe boarding gap arc
+      const gapHalfArc = 0.56;
+      ctx.fillStyle = safe ? "#4f5946" : "#5a3d28";
+      ctx.strokeStyle = safe ? "#97d992" : "#b86b35";
+      ctx.lineWidth = 2;
+
+      for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * Math.PI * 2;
+        let diff = Math.abs(Math.atan2(Math.sin(a - gear.gapLocalAngle), Math.cos(a - gear.gapLocalAngle)));
+        if (diff < gapHalfArc) continue;
+
+        ctx.save();
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.moveTo(-7, -rootR);
+        ctx.lineTo(-5, -outerR);
+        ctx.lineTo(5, -outerR);
+        ctx.lineTo(7, -rootR);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Main gear rim
+      ctx.beginPath();
+      ctx.arc(0, 0, rootR, 0, Math.PI * 2);
+      ctx.fillStyle = "#2b2018";
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = safe ? "#68b86a" : "#7c4c27";
+      ctx.stroke();
+
+      // Inner spokes
+      ctx.strokeStyle = "#4b3525";
+      ctx.lineWidth = 8;
+      for (let s = 0; s < 5; s++) {
+        const sa = (s / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(sa) * innerR, Math.sin(sa) * innerR);
+        ctx.stroke();
+      }
+
+      // Safe Boarding Gap notch built into the gear wheel
+      ctx.save();
+      ctx.rotate(gear.gapLocalAngle + Math.PI / 2);
+      ctx.fillStyle = safe ? "#2d4c2f" : "#3a2e1b";
+      ctx.strokeStyle = safe ? "#98f09b" : "#e2a43b";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.rect(-gear.deckHalfWidth * 0.72, -rootR - 3, gear.deckHalfWidth * 1.44, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      // Boarding chevron stripes
+      ctx.fillStyle = safe ? "#7ce080" : "#e2a43b";
+      for (let cx = -gear.deckHalfWidth * 0.52; cx <= gear.deckHalfWidth * 0.44; cx += 22) {
+        ctx.fillRect(cx, -rootR + 2, 10, 6);
+      }
+      ctx.restore();
+
+      // Center axle hub
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fillStyle = "#19130f";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = safe ? "#82d985" : "#c77a32";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fillStyle = safe ? "#98f09b" : "#e2a43b";
+      ctx.fill();
+
+      ctx.restore(); // end rotation
+
+      // Strobe flash highlight ring when just struck
+      if (gear.flashIntensity > 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, gear.radius + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 232, 165, ${gear.flashIntensity * 0.85})`;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
+
+      // Solid illuminated boarding deck when frozen & aligned
+      const deck = gear.getBoardingPlatform();
+      if (deck) {
+        const blinkOff = expiring && Math.floor(this.time * 10) % 2 === 0;
+        const dx = deck.x - gear.x;
+        const dy = deck.y - gear.y;
+        ctx.fillStyle = blinkOff ? "#705324" : "#2d5932";
+        ctx.fillRect(dx, dy, deck.w, deck.h);
+        ctx.strokeStyle = blinkOff ? "#f2b84b" : "#8df090";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(dx, dy, deck.w, deck.h);
+
+        // Freeze countdown arc around hub
+        const ratio = gear.getFreezeRatio();
+        ctx.beginPath();
+        ctx.arc(0, 0, 29, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+        ctx.strokeStyle = expiring ? "#f09c38" : "#8df090";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      // Gear label & status badge
+      ctx.font = "bold 11px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillStyle = safe ? "#9be69d" : "#e2a43b";
+      const statusText = safe
+        ? `${gear.label} [SAFE ${gear.freezeTimer.toFixed(1)}s]`
+        : `${gear.label} [SPINNING]`;
+      ctx.fillText(statusText, 0, gear.radius + 22);
+
+      ctx.restore();
+    }
+  }
   _drawHoppers() {}
   _drawShutters() {}
   _drawAimPreview() {}
