@@ -68,4 +68,47 @@ export class IndustrialGear {
     const hitRadius = this.radius * 0.86;
     return circleIntersectsRect(this.x, this.y, hitRadius, player);
   }
+
+  triggerStrobeFreeze(duration = 5.0) {
+    this.frozen = true;
+    this.braking = true;
+    this.safeGapAligned = false;
+    this.freezeDuration = duration;
+    this.freezeTimer = duration;
+    this.flashIntensity = 1.0;
+    this.wasFrozenOnce = true;
+
+    const diff = Math.abs(shortestAngleDiff(this.angle, this.targetStopAngle));
+    if (diff < 0.08) {
+      this.angle = normalizeAngle(this.targetStopAngle);
+      this.braking = false;
+      this.safeGapAligned = true;
+    }
+  }
+
+  getBoardingPlatform() {
+    if (!this.frozen || !this.safeGapAligned) return null;
+    return {
+      x: this.x - this.deckHalfWidth,
+      y: this.y + this.deckOffsetY,
+      w: this.deckHalfWidth * 2,
+      h: 16,
+      oneWay: false,
+      isGearDeck: true,
+      gearId: this.id
+    };
+  }
+
+  getGapWorldAngle() {
+    return normalizeAngle(this.angle + this.gapLocalAngle);
+  }
+
+  isExpiringSoon() {
+    return this.frozen && this.freezeTimer > 0 && this.freezeTimer <= 1.5;
+  }
+
+  getFreezeRatio() {
+    if (!this.frozen || this.freezeDuration <= 0) return 0;
+    return Math.max(0, Math.min(1, this.freezeTimer / this.freezeDuration));
+  }
 }
